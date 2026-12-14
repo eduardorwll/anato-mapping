@@ -44,8 +44,8 @@
 | Plataforma | Formato | Tamanho | Download |
 |---|---|---:|---|
 | **Windows (x64 — per-user, sem Admin)** | `.exe` (NSIS) | ~2.1 MB | [![Download Windows](https://img.shields.io/badge/Baixar_.exe-34B383?style=for-the-badge&logo=windows11&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_x64-setup.exe) |
-| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.2 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.deb) |
-| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~81.6 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.AppImage) |
+| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.1 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.deb) |
+| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~77.9 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.AppImage) |
 
 > **Notas rápidas de instalação:**
 > - **Windows:** por ser um executável sem certificado pago, o SmartScreen pode exibir um aviso na primeira abertura — clique em **Mais informações → Executar assim mesmo**. Não exige permissão de Administrador.
