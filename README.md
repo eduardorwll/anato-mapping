@@ -54,6 +54,43 @@
 
 ---
 
+## Aparência do aplicativo
+
+<div align="center">
+
+**1. Tela inicial com histórico de workspaces recentes**
+<br />
+<img src="./docs/screenshots/01-tela-inicial-historico.png" alt="Tela inicial do Anato Mapping com histórico de workspaces recentes" width="100%" />
+
+<br />
+
+**2. Modo Mapeamento, Camadas (fundo Xadrez) e Pasta de origem**
+<br />
+<img src="./docs/screenshots/02-mapeamento-pulmoes-camadas.png" alt="Modo Mapeamento dos Pulmões com painel Camadas e Pasta de origem" width="100%" />
+
+<br />
+
+**3. Modo Visualização com recorte ampliado, etimologia e salto entre vistas**
+<br />
+<img src="./docs/screenshots/03-visualizacao-coracao.png" alt="Modo Visualização do Coração mostrando recorte ampliado e metadados do Arco da aorta" width="100%" />
+
+<br />
+
+<p>
+  <a href="https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_demo-workspace.zip">
+    <img src="https://img.shields.io/badge/Baixar_Demo_(.zip)-34B383?style=for-the-badge&logo=github&logoColor=16181A" alt="Baixar Workspace Demo (.zip)" />
+  </a>
+  <a href="./docs/DEMO_GUIDE.md">
+    <img src="https://img.shields.io/badge/Como_Explorar_a_Demo-1F7A5A?style=for-the-badge&logo=markdown&logoColor=F1F3F2" alt="Como explorar a Demo" />
+  </a>
+</p>
+
+<sub>Quer testar sem montar imagens do zero? Baixe o <strong>Workspace Demo</strong> (6 peças, 10 vistas, 33 pins anatômicos + 5 imagens em <code>Pasta de origem</code> baseados em <a href="https://smart.servier.com/">Servier Medical Art</a>, CC BY 4.0) e siga o <a href="./docs/DEMO_GUIDE.md">guia passo a passo de exploração</a>.</sub>
+
+</div>
+
+---
+
 ## Funcionalidades
 
 - **100% offline / local & endurecido:** nenhuma imagem ou dado sai da máquina do curador; CSP restritiva offline em [tauri.conf.json](./src-tauri/tauri.conf.json), capabilities mínimas em [default.json](./src-tauri/capabilities/default.json) e guardas contra *path traversal* e nomes reservados Windows em [path_guard.rs](./src-tauri/src/path_guard.rs).
@@ -101,6 +138,7 @@ Para cross-compilar Windows a partir do Linux (Arch/Ryoku), instale `nsis`, `lld
 
 - Glossário de domínio: [GLOSSARY.md](./GLOSSARY.md)
 - Guia de contribuição e quality gates: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- Guia do workspace de demonstração: [docs/DEMO_GUIDE.md](./docs/DEMO_GUIDE.md)
 - Registro de mudanças: [CHANGELOG.md](./CHANGELOG.md)
 - Contrato IPC Tauri ↔ Frontend: [docs/IPC_CONTRACT.md](./docs/IPC_CONTRACT.md)
 - Estado atual do projeto: [docs/PROJECT_STATUS.md](./docs/PROJECT_STATUS.md)
