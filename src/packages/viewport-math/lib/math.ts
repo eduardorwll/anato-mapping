@@ -116,10 +116,7 @@ export function fitImageToViewport(
   };
 }
 
-export function normalizeWheelFactor(
-  deltaY: number,
-  deltaMode = 0,
-): number {
+export function normalizeWheelFactor(deltaY: number, deltaMode = 0): number {
   if (deltaY === 0 || !Number.isFinite(deltaY)) return 1;
   // Convert line (1) or page (2) wheel deltas to approximate pixels.
   const pixelDelta =
@@ -183,7 +180,10 @@ export function computePinCropProjection(
     const aspect = imageSize.width / imageSize.height;
     if (aspect < 1) {
       widthPercent = Math.round(
-        Math.max(130, Math.min(clampedZoom * 100, clampedZoom * 100 * Math.sqrt(aspect))),
+        Math.max(
+          130,
+          Math.min(clampedZoom * 100, clampedZoom * 100 * Math.sqrt(aspect)),
+        ),
       );
     }
   }

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-ssr/
+coverage/
 src-tauri/target/
 src-tauri/gen/
 *.log
@@ -10,3 +11,5 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+.ai/
+docs/obsidian/

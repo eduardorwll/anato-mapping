@@ -3,10 +3,11 @@ import { createTauriWorkspaceGateway } from "./lib/tauri-adapter";
 import type { WorkspaceGateway } from "./lib/types";
 
 export type {
-  FolderSelection,
+  CommitMoveResponse,
+  ExportSiteZipResult,
   LoadedImageResource,
+  OpenedWorkspace,
   WorkspaceGateway,
-  WorkspaceImageEntry,
 } from "./lib/types";
 
 export function isTauriRuntime(): boolean {

@@ -25,6 +25,8 @@ describe("design-tokens theme controller", () => {
   });
 
   it("formats semantic tokens into CSS var references", () => {
-    expect(cssVarForToken("--pin-cat-skeletal")).toBe("var(--pin-cat-skeletal)");
+    expect(cssVarForToken("--pin-cat-skeletal")).toBe(
+      "var(--pin-cat-skeletal)",
+    );
   });
 });

@@ -1,33 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
-import {
-  SUPPORTED_IMAGE_EXTENSIONS,
-  deriveJsonFileName,
-  extractBaseName,
-  getImageExtension,
-  getMimeTypeForFile,
-  isSupportedImageFile,
-} from "../../annotation-schema/formats";
-import type { CategoryNode } from "../../category-tree/index";
+import { open } from "@tauri-apps/plugin-dialog";
+import { SUPPORTED_IMAGE_EXTENSIONS } from "../../annotation-schema/formats";
 import type {
-  FolderSelection,
+  RecentWorkspaceEntry,
+  StagingEntry,
+} from "../../annotation-schema/index";
+import type {
+  CommitMoveResponse,
+  ExportSiteZipResult,
   LoadedImageResource,
+  OpenedWorkspace,
   WorkspaceGateway,
-  WorkspaceImageEntry,
 } from "./types";
 
 export interface TauriBridge {
   invoke: typeof invoke;
   open: typeof open;
-  save: typeof save;
 }
 
-const DEFAULT_BRIDGE: TauriBridge = { invoke, open, save };
-
-function folderLabelFromPath(path: string): string {
-  const cleaned = path.replace(/[\\/]+$/, "");
-  return extractBaseName(cleaned) || cleaned;
-}
+const DEFAULT_BRIDGE: TauriBridge = { invoke, open };
 
 export function createTauriWorkspaceGateway(
   bridge: TauriBridge = DEFAULT_BRIDGE,
@@ -35,29 +26,64 @@ export function createTauriWorkspaceGateway(
   return {
     runtime: "tauri",
 
-    async pickFolder(): Promise<FolderSelection | null> {
+    async pickWorkspaceFolder(): Promise<OpenedWorkspace | null> {
       const selected = await bridge.open({
         directory: true,
         multiple: false,
-        title: "Abrir Pasta",
+        title: "Selecionar Pasta do Workspace",
       });
       if (!selected || Array.isArray(selected)) return null;
-      const entries = await bridge.invoke<WorkspaceImageEntry[]>(
-        "scan_folder",
-        { dirPath: selected },
-      );
-      return {
-        folderName: folderLabelFromPath(selected),
-        folderPath: selected,
-        entries,
-      };
+      return this.openWorkspaceAtPath(selected);
     },
 
-    async pickSingleImage(): Promise<WorkspaceImageEntry | null> {
+    async openWorkspaceAtPath(dirPath: string): Promise<OpenedWorkspace> {
+      return bridge.invoke<OpenedWorkspace>("open_or_init_workspace", {
+        dirPath,
+      });
+    },
+
+    async loadRecentWorkspaces(): Promise<RecentWorkspaceEntry[]> {
+      return bridge.invoke<RecentWorkspaceEntry[]>("load_recent_workspaces");
+    },
+
+    async recordRecentWorkspace(
+      entry: RecentWorkspaceEntry,
+    ): Promise<RecentWorkspaceEntry[]> {
+      return bridge.invoke<RecentWorkspaceEntry[]>("upsert_recent_workspace", {
+        entry,
+      });
+    },
+
+    async removeRecentWorkspace(
+      workspaceRoot: string,
+    ): Promise<RecentWorkspaceEntry[]> {
+      return bridge.invoke<RecentWorkspaceEntry[]>("remove_recent_workspace", {
+        workspaceRoot,
+      });
+    },
+
+    async pickAndIngestFolder(
+      workspaceRoot: string,
+    ): Promise<StagingEntry[] | null> {
+      const selected = await bridge.open({
+        directory: true,
+        multiple: false,
+        title: "Importar Pasta para Pasta de origem",
+      });
+      if (!selected || Array.isArray(selected)) return null;
+      return bridge.invoke<StagingEntry[]>("ingest_to_staging", {
+        workspaceRoot,
+        sourcePaths: [selected],
+      });
+    },
+
+    async pickAndIngestImages(
+      workspaceRoot: string,
+    ): Promise<StagingEntry[] | null> {
       const selected = await bridge.open({
         directory: false,
-        multiple: false,
-        title: "Abrir Imagem",
+        multiple: true,
+        title: "Importar Fotos para Pasta de origem",
         filters: [
           {
             name: "Imagens",
@@ -65,127 +91,142 @@ export function createTauriWorkspaceGateway(
           },
         ],
       });
-      if (!selected || Array.isArray(selected)) return null;
-      return bridge.invoke<WorkspaceImageEntry>("inspect_image", {
-        filePath: selected,
+      if (!selected) return null;
+      const sourcePaths = Array.isArray(selected) ? selected : [selected];
+      if (sourcePaths.length === 0) return null;
+      return bridge.invoke<StagingEntry[]>("ingest_to_staging", {
+        workspaceRoot,
+        sourcePaths,
       });
     },
 
-    async inspectDroppedPath(
-      filePath: string,
-    ): Promise<WorkspaceImageEntry | null> {
-      if (!isSupportedImageFile(filePath)) return null;
-      return bridge.invoke<WorkspaceImageEntry>("inspect_image", {
-        filePath,
-      });
-    },
-
-    createEntryFromFile(file: File): WorkspaceImageEntry | null {
-      const ext = getImageExtension(file.name);
-      if (!ext) return null;
-      const jsonFileName = deriveJsonFileName(file.name);
-      return {
-        path: file.name,
-        fileName: file.name,
-        extension: ext,
-        mimeType: file.type || getMimeTypeForFile(file.name),
-        jsonPath: jsonFileName,
-        hasJson: false,
-        pinCount: 0,
-        browserFile: file,
-      };
-    },
-
-    async loadImageUrl(
-      entry: WorkspaceImageEntry,
-    ): Promise<LoadedImageResource> {
-      if (entry.browserFile) {
-        const url = URL.createObjectURL(entry.browserFile);
-        return { url, revoke: () => URL.revokeObjectURL(url) };
+    async ingestDroppedPaths(
+      workspaceRoot: string,
+      paths: string[],
+    ): Promise<StagingEntry[]> {
+      if (paths.length === 0) {
+        return this.listStagingTree(workspaceRoot);
       }
-      const rawBytes = await bridge.invoke<ArrayBuffer>("read_image_bytes", {
-        filePath: entry.path,
+      return bridge.invoke<StagingEntry[]>("ingest_to_staging", {
+        workspaceRoot,
+        sourcePaths: paths,
       });
-      const blob = new Blob([rawBytes], { type: entry.mimeType });
+    },
+
+    async ingestBrowserFiles(
+      workspaceRoot: string,
+      _files: File[],
+    ): Promise<StagingEntry[]> {
+      return this.listStagingTree(workspaceRoot);
+    },
+
+    async listStagingTree(workspaceRoot: string): Promise<StagingEntry[]> {
+      return bridge.invoke<StagingEntry[]>("list_staging_tree", {
+        workspaceRoot,
+      });
+    },
+
+    async loadImageByRelPath(
+      workspaceRoot: string,
+      relPath: string,
+      mimeType: string,
+    ): Promise<LoadedImageResource> {
+      const rawBytes = await bridge.invoke<ArrayBuffer>("read_image_bytes", {
+        workspaceRoot,
+        relPath,
+      });
+      const blob = new Blob([rawBytes], { type: mimeType });
       const url = URL.createObjectURL(blob);
       return { url, revoke: () => URL.revokeObjectURL(url) };
     },
 
-    async readSiblingJson(entry: WorkspaceImageEntry): Promise<string | null> {
-      if (!entry.hasJson) return null;
-      try {
-        return await bridge.invoke<string>("read_json_file", {
-          filePath: entry.jsonPath,
-        });
-      } catch {
-        return null;
-      }
+    async ensureHierarchyDir(
+      workspaceRoot: string,
+      dirRelPath: string,
+      manifestJson: string,
+    ): Promise<void> {
+      await bridge.invoke("ensure_hierarchy_dir", {
+        workspaceRoot,
+        dirRelPath,
+        manifestJson,
+      });
     },
 
-    async saveSiblingJson(
-      entry: WorkspaceImageEntry,
-      jsonContent: string,
-    ): Promise<{ savedFileName: string }> {
-      await bridge.invoke("write_json_file", {
-        filePath: entry.jsonPath,
-        content: jsonContent,
+    async commitStagingToView(
+      workspaceRoot: string,
+      stagingRelPath: string,
+      targetRelPath: string,
+      manifestJson: string,
+    ): Promise<CommitMoveResponse> {
+      return bridge.invoke<CommitMoveResponse>("commit_staging_to_view", {
+        workspaceRoot,
+        stagingRelPath,
+        targetRelPath,
+        manifestJson,
       });
-      return { savedFileName: extractBaseName(entry.jsonPath) };
     },
 
-    async saveJsonAs(
-      suggestedFileName: string,
-      jsonContent: string,
-    ): Promise<{ savedFileName: string } | null> {
-      const target = await bridge.save({
-        title: "Salvar JSON",
-        defaultPath: suggestedFileName,
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!target) return null;
-      await bridge.invoke("write_json_file", {
-        filePath: target,
-        content: jsonContent,
-      });
-      return { savedFileName: extractBaseName(target) };
+    async moveHierarchyPath(
+      workspaceRoot: string,
+      fromRelPath: string,
+      toRelPath: string,
+      manifestJson: string,
+    ): Promise<{ finalRelPath: string }> {
+      const res = await bridge.invoke<CommitMoveResponse>(
+        "move_hierarchy_dir",
+        {
+          workspaceRoot,
+          fromRelPath,
+          toRelPath,
+          manifestJson,
+        },
+      );
+      return { finalRelPath: res.finalRelPath };
     },
 
-    async importJsonFile(): Promise<{
-      fileName: string;
-      content: string;
-    } | null> {
-      const selected = await bridge.open({
-        directory: false,
+    async removeWorkspacePath(
+      workspaceRoot: string,
+      targetRelPath: string,
+      manifestJson: string,
+    ): Promise<void> {
+      await bridge.invoke("remove_workspace_path", {
+        workspaceRoot,
+        targetRelPath,
+        manifestJson,
+      });
+    },
+
+    async saveManifest(
+      workspaceRoot: string,
+      manifestJson: string,
+    ): Promise<void> {
+      await bridge.invoke("write_atlas_manifest", {
+        workspaceRoot,
+        manifestJson,
+      });
+    },
+
+    async exportSiteBundleZip(
+      workspaceRoot: string,
+      suggestedZipName: string,
+      siteManifestJson: string,
+      atlasJson: string,
+      viewRelPaths: string[],
+    ): Promise<ExportSiteZipResult | null> {
+      const outputDir = await bridge.open({
+        directory: true,
         multiple: false,
-        title: "Importar JSON",
-        filters: [{ name: "JSON", extensions: ["json"] }],
+        title: "Selecionar pasta para exportar pacote (.zip)",
       });
-      if (!selected || Array.isArray(selected)) return null;
-      const content = await bridge.invoke<string>("read_json_file", {
-        filePath: selected,
+      if (!outputDir || Array.isArray(outputDir)) return null;
+      return bridge.invoke<ExportSiteZipResult>("export_site_zip", {
+        workspaceRoot,
+        outputDir,
+        zipFileName: suggestedZipName,
+        siteManifestJson,
+        atlasJson,
+        viewRelPaths,
       });
-      return {
-        fileName: extractBaseName(selected),
-        content,
-      };
-    },
-
-    async loadCustomCategories(): Promise<CategoryNode[]> {
-      try {
-        const raw = await bridge.invoke<string | null>(
-          "load_custom_categories",
-        );
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as CategoryNode[]) : [];
-      } catch {
-        return [];
-      }
-    },
-
-    async saveCustomCategories(customNodes: CategoryNode[]): Promise<void> {
-      const payload = `${JSON.stringify(customNodes, null, 2)}\n`;
-      await bridge.invoke("save_custom_categories", { content: payload });
     },
   };
 }

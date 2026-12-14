@@ -39,29 +39,30 @@
 
 ---
 
-## Download Direto (`v0.1.0`)
+## Download Direto (`v1.0.0`)
 
 | Plataforma | Formato | Tamanho | Download |
 |---|---|---:|---|
-| **Windows (x64 — per-user, sem Admin)** | `.exe` (NSIS) | ~2.0 MB | [![Download Windows](https://img.shields.io/badge/Baixar_.exe-34B383?style=for-the-badge&logo=windows11&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v0.1.0/Anato.Mapping_0.1.0_x64-setup.exe) |
-| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.1 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v0.1.0/Anato.Mapping_0.1.0_amd64.deb) |
-| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~77.8 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v0.1.0/Anato.Mapping_0.1.0_amd64.AppImage) |
+| **Windows (x64 — per-user, sem Admin)** | `.exe` (NSIS) | ~2.1 MB | [![Download Windows](https://img.shields.io/badge/Baixar_.exe-34B383?style=for-the-badge&logo=windows11&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_x64-setup.exe) |
+| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.2 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.deb) |
+| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~81.6 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.AppImage) |
 
 > **Notas rápidas de instalação:**
 > - **Windows:** por ser um executável sem certificado pago, o SmartScreen pode exibir um aviso na primeira abertura — clique em **Mais informações → Executar assim mesmo**. Não exige permissão de Administrador.
-> - **Linux AppImage:** torne executável antes de abrir (`chmod +x Anato.Mapping_0.1.0_amd64.AppImage`).
-> - Todas as versões: **[GitHub Releases](https://github.com/eduardorwll/anato-mapping/releases/latest)**.
+> - **Linux AppImage:** torne executável antes de abrir (`chmod +x Anato.Mapping_1.0.0_amd64.AppImage`).
+> - Todas as versões: **[GitHub Releases](https://github.com/eduardorwll/anato-mapping/releases/latest)** · Histórico de mudanças: **[CHANGELOG.md](./CHANGELOG.md)**.
 
 ---
 
 ## Funcionalidades
 
-- **100% offline / local:** nenhuma imagem sai da máquina do curador.
-- **Múltiplos formatos:** `PNG`, `JPEG`, `WebP`, `AVIF`, `BMP`, `GIF` e `SVG`.
-- **Modo Pasta e Imagem Única:** abra uma pasta inteira (pareando automaticamente `<imagem>.json` ao lado de cada arquivo) ou abra/arraste uma imagem avulsa.
-- **Árvore Modular de Categorias:** inicia com os 12 sistemas do corpo humano em português sob a raiz `Sistemas` (`Esquelético`, `Articular`, `Muscular`, `Nervoso`, `Cardiovascular`, `Respiratório`, `Digestório`, `Urinário`, `Reprodutor`, `Endócrino`, `Linfático`, `Tegumentar`), com criação inline de categorias pai/filho, controle independente de visibilidade por ramo e portabilidade embutida no `.json`.
-- **Modo Mapeamento & Modo Visualização:** canvas de alta performance (`requestAnimationFrame`), zoom ancorado no cursor, pan (`Espaço + arrastar`), arraste fino de pins sem travamentos, trilho retrátil com botão 3-barras (`[` / `]`), `Camadas` (`Rótulos`, `Números`, `Legenda`, fundo `Tema / Escuro / Xadrez / Claro`), pré-visualização com recorte ampliado exato, metadados, bibliografia e filtros hierárquicos.
-- **Tema Dual Modular:** alternância via botão deslizante entre **Escuro (Grafite)** e **Claro (Off-White)** com acentos esmeralda para áreas de interesse e paleta pastel de alto destaque para os pins.
+- **100% offline / local & endurecido:** nenhuma imagem ou dado sai da máquina do curador; CSP restritiva offline em [tauri.conf.json](./src-tauri/tauri.conf.json), capabilities mínimas em [default.json](./src-tauri/capabilities/default.json) e guardas contra *path traversal* e nomes reservados Windows em [path_guard.rs](./src-tauri/src/path_guard.rs).
+- **Múltiplos formatos raster:** `PNG`, `JPEG`, `WebP`, `AVIF`, `BMP` e `GIF` (`.svg` desabilitado por segurança contra XSS embutido).
+- **Hierarquia Anatômica Estrita (Modelagem 2):** `Sistema (2 níveis)` → `Região` → `Peça` → `Vista (1–256 fotos)` → `Pin` (compartilhável entre vistas sem duplicação), indexada pelo vocabulário controlado sem parênteses visíveis e com busca unificada por sinônimos.
+- **Pasta de origem & Histórico de Workspaces:** tela inicial com histórico de workspaces recentes (retomada automática em `lastViewId` e remoção) e barra lateral esquerda retrátil com quadrantes redimensionáveis (`Hierarquia do Atlas` + `Pasta de origem` com *drag-and-drop* inteligente).
+- **Exportação `.zip` pronta para o site:** empacota `site-manifest.json` (`schemaVersion: "2.0.0"`), `atlas.json` e imagens vinculadas em arquivo `.zip` (PKZIP 2.0 Store) preservando os originais e excluindo `_pre-tratamento/`.
+- **Canvas & UI Acessível:** zoom ancorado no cursor, pan (`Espaço + arrastar`), arraste de pins com persistência *debounced* e cache LRU de imagens, além de modal temático [`ConfirmDialog`](./src/app/ConfirmDialog.tsx) substituindo `window.confirm()`.
+- **Tema Dual Modular:** alternância via botão deslizante entre **Escuro (Grafite)** e **Claro (Off-White)** com escala responsiva via tokens semânticos em `src/packages/design-tokens/`.
 
 ---
 
@@ -69,8 +70,12 @@
 
 ```bash
 npm install
-npm run check          # dependency-cruiser + tsc + Vitest
+npx lefthook install   # ativa hooks pre-commit (Biome, cargo fmt, block de secrets)
+npm run check          # dependency-cruiser + Biome + tsc + Vitest
+npm run test:coverage  # testes + relatório V8 com thresholds mínimos
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 npm run tauri:dev      # executa app desktop nativo
 ```
 
@@ -92,10 +97,14 @@ Para cross-compilar Windows a partir do Linux (Arch/Ryoku), instale `nsis`, `lld
 
 ---
 
-## Arquitetura
+## Arquitetura e Documentação
 
 - Glossário de domínio: [GLOSSARY.md](./GLOSSARY.md)
-- Decisões arquiteturais (ADRs): [docs/adr/](./docs/adr/)
+- Guia de contribuição e quality gates: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- Registro de mudanças: [CHANGELOG.md](./CHANGELOG.md)
+- Contrato IPC Tauri ↔ Frontend: [docs/IPC_CONTRACT.md](./docs/IPC_CONTRACT.md)
+- Estado atual do projeto: [docs/PROJECT_STATUS.md](./docs/PROJECT_STATUS.md)
+- Decisões arquiteturais (ADRs): [docs/adr/](./docs/adr/) (inclui [ADR-0015](./docs/adr/0015-quality-gates-security-and-srp.md))
 - Deep modules & fronteiras (`dependency-cruiser`): [src/packages/README.md](./src/packages/README.md)
 
 ---

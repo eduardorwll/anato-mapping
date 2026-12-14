@@ -1,223 +1,322 @@
 import {
   IMAGE_ACCEPT_ATTRIBUTE,
-  deriveJsonFileName,
-  getImageExtension,
-  getMimeTypeForFile,
   isSupportedImageFile,
 } from "../../annotation-schema/formats";
-import type { CategoryNode } from "../../category-tree/index";
+import {
+  type RecentWorkspaceEntry,
+  STAGING_DIR_NAME,
+  type StagingEntry,
+} from "../../annotation-schema/index";
+import {
+  openFileInput,
+  readRecentFromStorage,
+  triggerBlobDownload,
+  writeRecentToStorage,
+} from "./browser-dom-io";
+import {
+  buildStagingTreeFromMap,
+  disambiguateRelPath,
+} from "./memory-staging-tree";
 import type {
-  FolderSelection,
+  CommitMoveResponse,
+  ExportSiteZipResult,
   LoadedImageResource,
+  OpenedWorkspace,
   WorkspaceGateway,
-  WorkspaceImageEntry,
 } from "./types";
+import { buildZipArchive, type ZipInputEntry } from "./zip-builder";
 
-const CATEGORIES_STORAGE_KEY = "anato-mapping.custom-categories";
+const MAX_RECENT = 20;
 
-function triggerDownload(fileName: string, content: string): void {
-  const blob = new Blob([content], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
+function importWorkspaceFolderFiles(
+  all: File[],
+  wsRoot: string,
+  map: Map<string, File>,
+  manifestsByWorkspace: Map<string, string>,
+): Promise<string | null> {
+  const atlasFile = all.find((f) => f.name === "atlas.json");
+  const manifestPromise = atlasFile
+    ? atlasFile.text().then((json) => {
+        manifestsByWorkspace.set(wsRoot, json);
+        return json;
+      })
+    : Promise.resolve(null);
 
-function openFileInput(options: {
-  accept?: string;
-  directory?: boolean;
-}): Promise<FileList | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    if (options.accept) input.accept = options.accept;
-    if (options.directory) {
-      input.setAttribute("webkitdirectory", "");
-      input.setAttribute("directory", "");
-      input.multiple = true;
-    }
-    input.onchange = () => resolve(input.files);
-    input.oncancel = () => resolve(null);
-    input.click();
-  });
-}
-
-function quickCountPins(raw: string): number {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) return parsed.length;
-    if (parsed && typeof parsed === "object") {
-      const rec = parsed as Record<string, unknown>;
-      for (const k of ["pins", "points", "estruturas"]) {
-        if (Array.isArray(rec[k])) return (rec[k] as unknown[]).length;
-      }
-    }
-  } catch {
-    // Ignore malformed JSON during quick scan.
+  for (const file of all) {
+    const rel = (file.webkitRelativePath || file.name).replace(/\\/g, "/");
+    const stripped = rel.includes("/") ? rel.slice(rel.indexOf("/") + 1) : rel;
+    if (!isSupportedImageFile(stripped)) continue;
+    const key =
+      stripped.startsWith(`${STAGING_DIR_NAME}/`) || atlasFile
+        ? stripped
+        : `${STAGING_DIR_NAME}/${stripped}`;
+    map.set(key, file);
   }
-  return 0;
+  return manifestPromise;
 }
 
+/**
+ * In-memory Browser simulation of the Modelagem 2 Workspace, `_pre-tratamento/`
+ * staging directory, recent workspaces history, and `.zip` bundle export.
+ */
 export function createBrowserWorkspaceGateway(): WorkspaceGateway {
-  const memorySavedJson = new Map<string, string>();
+  const filesByWorkspace = new Map<string, Map<string, File>>();
+  const manifestsByWorkspace = new Map<string, string>();
+
+  const getFilesMap = (workspaceRoot: string): Map<string, File> => {
+    let map = filesByWorkspace.get(workspaceRoot);
+    if (!map) {
+      map = new Map<string, File>();
+      filesByWorkspace.set(workspaceRoot, map);
+    }
+    return map;
+  };
+
+  const ingestFileList = (
+    workspaceRoot: string,
+    fileList: File[],
+  ): StagingEntry[] => {
+    const map = getFilesMap(workspaceRoot);
+    for (const file of fileList) {
+      const relSource = (file.webkitRelativePath || file.name).replace(
+        /\\/g,
+        "/",
+      );
+      if (!isSupportedImageFile(relSource)) continue;
+      const desired = `${STAGING_DIR_NAME}/${relSource.replace(/^\/+/, "")}`;
+      map.set(disambiguateRelPath(map, desired), file);
+    }
+    return buildStagingTreeFromMap(map);
+  };
 
   return {
     runtime: "browser",
 
-    async pickFolder(): Promise<FolderSelection | null> {
+    async pickWorkspaceFolder(): Promise<OpenedWorkspace | null> {
       const files = await openFileInput({ directory: true });
       if (!files || files.length === 0) return null;
+      const all = Array.from(files);
+      const firstRel = all[0]?.webkitRelativePath || "atlas-browser";
+      const wsName = firstRel.split("/")[0] || "atlas-browser";
+      const wsRoot = `browser://${wsName}`;
+      const map = getFilesMap(wsRoot);
+      const manifestJson = await importWorkspaceFolderFiles(
+        all,
+        wsRoot,
+        map,
+        manifestsByWorkspace,
+      );
 
-      const allFiles = Array.from(files);
-      const jsonByName = new Map<string, File>();
-      for (const f of allFiles) {
-        if (f.name.toLowerCase().endsWith(".json")) {
-          jsonByName.set(f.name.toLowerCase(), f);
-        }
-      }
-
-      const imageFiles = allFiles
-        .filter((f) => isSupportedImageFile(f.name))
-        .sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, {
-            numeric: true,
-            sensitivity: "base",
-          }),
-        );
-
-      const entries: WorkspaceImageEntry[] = [];
-      for (const f of imageFiles) {
-        const ext = getImageExtension(f.name) ?? "png";
-        const jsonName = deriveJsonFileName(f.name);
-        const siblingJson = jsonByName.get(jsonName.toLowerCase());
-        let pinCount = 0;
-        if (siblingJson) {
-          pinCount = quickCountPins(await siblingJson.text());
-        }
-        entries.push({
-          path: f.webkitRelativePath || f.name,
-          fileName: f.name,
-          extension: ext,
-          mimeType: f.type || getMimeTypeForFile(f.name),
-          jsonPath: jsonName,
-          hasJson: Boolean(siblingJson),
-          pinCount,
-          browserFile: f,
-          browserJsonFile: siblingJson,
-        });
-      }
-
-      const firstRel = allFiles[0]?.webkitRelativePath || "";
-      const folderName = firstRel.split("/")[0] || "Pasta";
       return {
-        folderName,
-        folderPath: folderName,
-        entries,
+        workspaceRoot: wsRoot,
+        workspaceName: wsName,
+        manifestJson,
+        staging: buildStagingTreeFromMap(map),
       };
     },
 
-    async pickSingleImage(): Promise<WorkspaceImageEntry | null> {
-      const files = await openFileInput({ accept: IMAGE_ACCEPT_ATTRIBUTE });
-      const file = files?.[0];
-      if (!file) return null;
-      return this.createEntryFromFile(file);
-    },
-
-    async inspectDroppedPath(): Promise<WorkspaceImageEntry | null> {
-      return null;
-    },
-
-    createEntryFromFile(file: File): WorkspaceImageEntry | null {
-      const ext = getImageExtension(file.name);
-      if (!ext) return null;
-      const jsonFileName = deriveJsonFileName(file.name);
+    async openWorkspaceAtPath(dirPath: string): Promise<OpenedWorkspace> {
+      const map = getFilesMap(dirPath);
+      const name = dirPath.replace(/^browser:\/\//, "") || "atlas-browser";
       return {
-        path: file.name,
-        fileName: file.name,
-        extension: ext,
-        mimeType: file.type || getMimeTypeForFile(file.name),
-        jsonPath: jsonFileName,
-        hasJson: memorySavedJson.has(jsonFileName),
-        pinCount: 0,
-        browserFile: file,
+        workspaceRoot: dirPath,
+        workspaceName: name,
+        manifestJson: manifestsByWorkspace.get(dirPath) ?? null,
+        staging: buildStagingTreeFromMap(map),
       };
     },
 
-    async loadImageUrl(
-      entry: WorkspaceImageEntry,
+    async loadRecentWorkspaces(): Promise<RecentWorkspaceEntry[]> {
+      return readRecentFromStorage();
+    },
+
+    async recordRecentWorkspace(
+      entry: RecentWorkspaceEntry,
+    ): Promise<RecentWorkspaceEntry[]> {
+      const next = [
+        entry,
+        ...readRecentFromStorage().filter(
+          (item) => item.workspaceRoot !== entry.workspaceRoot,
+        ),
+      ]
+        .sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))
+        .slice(0, MAX_RECENT);
+      writeRecentToStorage(next);
+      return next;
+    },
+
+    async removeRecentWorkspace(
+      workspaceRoot: string,
+    ): Promise<RecentWorkspaceEntry[]> {
+      const next = readRecentFromStorage().filter(
+        (item) => item.workspaceRoot !== workspaceRoot,
+      );
+      writeRecentToStorage(next);
+      return next;
+    },
+
+    async pickAndIngestFolder(
+      workspaceRoot: string,
+    ): Promise<StagingEntry[] | null> {
+      const files = await openFileInput({ directory: true });
+      if (!files || files.length === 0) return null;
+      return ingestFileList(workspaceRoot, Array.from(files));
+    },
+
+    async pickAndIngestImages(
+      workspaceRoot: string,
+    ): Promise<StagingEntry[] | null> {
+      const files = await openFileInput({
+        accept: IMAGE_ACCEPT_ATTRIBUTE,
+        multiple: true,
+      });
+      if (!files || files.length === 0) return null;
+      return ingestFileList(workspaceRoot, Array.from(files));
+    },
+
+    async ingestDroppedPaths(
+      workspaceRoot: string,
+      _paths: string[],
+    ): Promise<StagingEntry[]> {
+      return buildStagingTreeFromMap(getFilesMap(workspaceRoot));
+    },
+
+    async ingestBrowserFiles(
+      workspaceRoot: string,
+      files: File[],
+    ): Promise<StagingEntry[]> {
+      return ingestFileList(workspaceRoot, files);
+    },
+
+    async listStagingTree(workspaceRoot: string): Promise<StagingEntry[]> {
+      return buildStagingTreeFromMap(getFilesMap(workspaceRoot));
+    },
+
+    async loadImageByRelPath(
+      workspaceRoot: string,
+      relPath: string,
     ): Promise<LoadedImageResource> {
-      if (!entry.browserFile) {
-        throw new Error("Arquivo de imagem indisponível.");
+      const file = getFilesMap(workspaceRoot).get(relPath);
+      if (!file) {
+        throw new Error(`Imagem indisponível no workspace: ${relPath}`);
       }
-      const url = URL.createObjectURL(entry.browserFile);
+      const url = URL.createObjectURL(file);
       return { url, revoke: () => URL.revokeObjectURL(url) };
     },
 
-    async readSiblingJson(entry: WorkspaceImageEntry): Promise<string | null> {
-      if (memorySavedJson.has(entry.jsonPath)) {
-        return memorySavedJson.get(entry.jsonPath) ?? null;
+    async ensureHierarchyDir(
+      workspaceRoot: string,
+      _dirRelPath: string,
+      manifestJson: string,
+    ): Promise<void> {
+      manifestsByWorkspace.set(workspaceRoot, manifestJson);
+    },
+
+    async commitStagingToView(
+      workspaceRoot: string,
+      stagingRelPath: string,
+      targetRelPath: string,
+      manifestJson: string,
+    ): Promise<CommitMoveResponse> {
+      const map = getFilesMap(workspaceRoot);
+      const file = map.get(stagingRelPath);
+      if (!file) {
+        throw new Error(
+          `Arquivo não encontrado na pasta de origem: ${stagingRelPath}`,
+        );
       }
-      if (entry.browserJsonFile) {
-        return entry.browserJsonFile.text();
-      }
-      return null;
-    },
-
-    async saveSiblingJson(
-      entry: WorkspaceImageEntry,
-      jsonContent: string,
-    ): Promise<{ savedFileName: string }> {
-      const fileName = deriveJsonFileName(entry.fileName);
-      memorySavedJson.set(entry.jsonPath, jsonContent);
-      triggerDownload(fileName, jsonContent);
-      return { savedFileName: fileName };
-    },
-
-    async saveJsonAs(
-      suggestedFileName: string,
-      jsonContent: string,
-    ): Promise<{ savedFileName: string } | null> {
-      triggerDownload(suggestedFileName, jsonContent);
-      return { savedFileName: suggestedFileName };
-    },
-
-    async importJsonFile(): Promise<{
-      fileName: string;
-      content: string;
-    } | null> {
-      const files = await openFileInput({ accept: ".json,application/json" });
-      const file = files?.[0];
-      if (!file) return null;
+      const finalRelPath = disambiguateRelPath(map, targetRelPath);
+      map.delete(stagingRelPath);
+      map.set(finalRelPath, file);
+      manifestsByWorkspace.set(workspaceRoot, manifestJson);
       return {
-        fileName: file.name,
-        content: await file.text(),
+        finalRelPath,
+        staging: buildStagingTreeFromMap(map),
       };
     },
 
-    async loadCustomCategories(): Promise<CategoryNode[]> {
-      try {
-        const raw = window.localStorage.getItem(CATEGORIES_STORAGE_KEY);
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? (parsed as CategoryNode[]) : [];
-      } catch {
-        return [];
+    async moveHierarchyPath(
+      workspaceRoot: string,
+      fromRelPath: string,
+      toRelPath: string,
+      manifestJson: string,
+    ): Promise<{ finalRelPath: string }> {
+      const map = getFilesMap(workspaceRoot);
+      const exactFile = map.get(fromRelPath);
+      if (exactFile) {
+        const finalRelPath = disambiguateRelPath(map, toRelPath);
+        map.delete(fromRelPath);
+        map.set(finalRelPath, exactFile);
+        manifestsByWorkspace.set(workspaceRoot, manifestJson);
+        return { finalRelPath };
       }
+
+      const prefix = `${fromRelPath.replace(/\/+$/, "")}/`;
+      const targetPrefix = `${toRelPath.replace(/\/+$/, "")}/`;
+      for (const [key, val] of Array.from(map.entries())) {
+        if (key.startsWith(prefix)) {
+          const rest = key.slice(prefix.length);
+          map.delete(key);
+          map.set(`${targetPrefix}${rest}`, val);
+        }
+      }
+      manifestsByWorkspace.set(workspaceRoot, manifestJson);
+      return { finalRelPath: toRelPath };
     },
 
-    async saveCustomCategories(customNodes: CategoryNode[]): Promise<void> {
-      try {
-        window.localStorage.setItem(
-          CATEGORIES_STORAGE_KEY,
-          JSON.stringify(customNodes),
-        );
-      } catch {
-        // Ignore storage write errors.
+    async removeWorkspacePath(
+      workspaceRoot: string,
+      targetRelPath: string,
+      manifestJson: string,
+    ): Promise<void> {
+      const map = getFilesMap(workspaceRoot);
+      map.delete(targetRelPath);
+      const prefix = `${targetRelPath.replace(/\/+$/, "")}/`;
+      for (const key of Array.from(map.keys())) {
+        if (key.startsWith(prefix)) {
+          map.delete(key);
+        }
       }
+      manifestsByWorkspace.set(workspaceRoot, manifestJson);
+    },
+
+    async saveManifest(
+      workspaceRoot: string,
+      manifestJson: string,
+    ): Promise<void> {
+      manifestsByWorkspace.set(workspaceRoot, manifestJson);
+    },
+
+    async exportSiteBundleZip(
+      workspaceRoot: string,
+      suggestedZipName: string,
+      siteManifestJson: string,
+      atlasJson: string,
+      viewRelPaths: string[],
+    ): Promise<ExportSiteZipResult | null> {
+      const encoder = new TextEncoder();
+      const map = getFilesMap(workspaceRoot);
+      const entries: ZipInputEntry[] = [
+        { path: "site-manifest.json", data: encoder.encode(siteManifestJson) },
+        { path: "atlas.json", data: encoder.encode(atlasJson) },
+      ];
+
+      for (const rel of viewRelPaths) {
+        const file = map.get(rel);
+        if (!file) continue;
+        const buf = new Uint8Array(await file.arrayBuffer());
+        entries.push({ path: `assets/${rel}`, data: buf });
+      }
+
+      const zipBytes = buildZipArchive(entries);
+      const safeName = suggestedZipName.toLowerCase().endsWith(".zip")
+        ? suggestedZipName
+        : `${suggestedZipName}.zip`;
+      triggerBlobDownload(
+        safeName,
+        new Blob([zipBytes.buffer as ArrayBuffer], { type: "application/zip" }),
+      );
+      return { savedPath: safeName, fileCount: entries.length };
     },
   };
 }

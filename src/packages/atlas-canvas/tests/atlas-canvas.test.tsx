@@ -1,32 +1,55 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { createPin } from "../../annotation-schema/index";
-import { createDefaultCategoryTree } from "../../category-tree/index";
-import { AtlasCanvas } from "../index";
+import {
+  AtlasCanvas,
+  type CanvasPinItem,
+  type ReusablePinCandidate,
+} from "../index";
 
-describe("atlas-canvas", () => {
-  it("emits exact percentage coordinates when clicking the image in authoring mode", () => {
-    const onCreatePin = vi.fn();
-    const categories = createDefaultCategoryTree();
+describe("atlas-canvas v2", () => {
+  it("opens contextual menu on image click with Novo pin (required name) and Reutilizar pin existente", async () => {
+    const user = userEvent.setup();
+    const onCreateNewPin = vi.fn();
+    const onReuseExistingPin = vi.fn();
+
+    const candidates: ReusablePinCandidate[] = [
+      {
+        pinId: "pin-1",
+        name: "Arco zigomático",
+        synonyms: ["Zigoma"],
+        specimenIds: ["spec-1"],
+        viewCount: 1,
+        alreadyInCurrentView: false,
+      },
+      {
+        pinId: "pin-2",
+        name: "Côndilo occipital",
+        synonyms: [],
+        specimenIds: ["spec-2"],
+        viewCount: 1,
+        alreadyInCurrentView: true,
+      },
+    ];
 
     render(
       <AtlasCanvas
         imageUrl="blob:specimen"
-        imageAlt="umero.png"
+        imageAlt="cranio.png"
         pins={[]}
-        visiblePinIds={new Set()}
-        categories={categories}
+        visiblePlacementIds={new Set()}
+        reusableCandidates={candidates}
+        currentSpecimenId="spec-1"
         mode="author"
-        selectedPinId={null}
-        activeCategoryFilterId={null}
+        selectedPlacementId={null}
         focusRequest={null}
-        onSelectPin={vi.fn()}
-        onCreatePin={onCreatePin}
+        onSelectPlacement={vi.fn()}
+        onCreateNewPin={onCreateNewPin}
+        onReuseExistingPin={onReuseExistingPin}
       />,
     );
 
-    const img = screen.getByAltText("umero.png");
+    const img = screen.getByAltText("cranio.png");
     vi.spyOn(img, "getBoundingClientRect").mockReturnValue({
       left: 100,
       top: 50,
@@ -39,33 +62,76 @@ describe("atlas-canvas", () => {
       toJSON: () => ({}),
     });
 
+    // Click at (50%, 25%) -> opens menu
     fireEvent.click(img, { clientX: 600, clientY: 175 });
-    expect(onCreatePin).toHaveBeenCalledWith({ x: 50, y: 25 });
+    expect(screen.getByTestId("pin-action-popover")).toBeInTheDocument();
+
+    // Test "Novo pin" required name validation
+    await user.click(screen.getByRole("button", { name: "Novo pin" }));
+    await user.click(screen.getByRole("button", { name: "Criar pin" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/obrigatório/i);
+
+    await user.type(
+      screen.getByLabelText("Nome do novo pin"),
+      "Tubérculo articular",
+    );
+    await user.click(screen.getByRole("button", { name: "Criar pin" }));
+    expect(onCreateNewPin).toHaveBeenCalledWith(
+      { x: 50, y: 25 },
+      "Tubérculo articular",
+    );
+
+    // Click again -> open "Reutilizar pin existente"
+    fireEvent.click(img, { clientX: 600, clientY: 175 });
+    await user.click(
+      screen.getByRole("button", { name: /Reutilizar pin existente/i }),
+    );
+    // Default scope is "Desta peça" -> shows pin-1, hides pin-2 from spec-2
+    expect(screen.getByText("Arco zigomático")).toBeInTheDocument();
+    expect(screen.queryByText("Côndilo occipital")).not.toBeInTheDocument();
+
+    // Toggle "Todo o Atlas" -> shows pin-2 disabled ("Já nesta vista")
+    await user.click(screen.getByRole("button", { name: "Todo o Atlas" }));
+    const disabledPinBtn = screen
+      .getByText("Côndilo occipital")
+      .closest("button");
+    expect(disabledPinBtn).toBeDisabled();
+
+    // Filter by synonym "zigoma" and click pin-1
+    await user.type(
+      screen.getByLabelText("Buscar pin para reutilizar"),
+      "zigoma",
+    );
+    await user.click(screen.getByRole("button", { name: /Arco zigomático/i }));
+    expect(onReuseExistingPin).toHaveBeenCalledWith("pin-1", { x: 50, y: 25 });
   });
 
   it("commits dragged pin coordinates once on pointerup without mid-drag state spam", () => {
-    const onMovePin = vi.fn();
-    const categories = createDefaultCategoryTree();
-    const pin = createPin({
+    const onMovePlacement = vi.fn();
+    const pin: CanvasPinItem = {
+      placementId: "pl-1",
+      pinId: "pin-1",
+      name: "Tubérculo maior",
+      synonyms: [],
       x: 20,
       y: 20,
-      name: "Tubérculo maior",
-      categoryId: "sistemas.esqueletico",
-    });
+      colorToken: "--pin-cat-skeletal",
+      viewCount: 2,
+    };
 
     render(
       <AtlasCanvas
         imageUrl="blob:specimen"
         imageAlt="umero.png"
         pins={[pin]}
-        visiblePinIds={new Set([pin.id])}
-        categories={categories}
+        visiblePlacementIds={new Set([pin.placementId])}
+        reusableCandidates={[]}
+        currentSpecimenId="spec-1"
         mode="author"
-        selectedPinId={pin.id}
-        activeCategoryFilterId={null}
+        selectedPlacementId={pin.placementId}
         focusRequest={null}
-        onSelectPin={vi.fn()}
-        onMovePin={onMovePin}
+        onSelectPlacement={vi.fn()}
+        onMovePlacement={onMovePlacement}
       />,
     );
 
@@ -94,61 +160,58 @@ describe("atlas-canvas", () => {
       toJSON: () => ({}),
     });
 
-    const pinButton = screen.getByTestId(`canvas-pin-${pin.id}`);
+    const pinButton = screen.getByTestId(`canvas-pin-${pin.placementId}`);
+    expect(pinButton).toHaveTextContent("2");
+
     fireEvent.pointerDown(pinButton, { button: 0, clientX: 200, clientY: 100 });
     fireEvent.pointerMove(canvas, { clientX: 400, clientY: 200 });
     fireEvent.pointerMove(canvas, { clientX: 750, clientY: 250 });
-
-    // Zero React commits during drag!
-    expect(onMovePin).not.toHaveBeenCalled();
+    expect(onMovePlacement).not.toHaveBeenCalled();
 
     fireEvent.pointerUp(canvas, { clientX: 750, clientY: 250 });
-    expect(onMovePin).toHaveBeenCalledTimes(1);
-    expect(onMovePin).toHaveBeenCalledWith(pin.id, { x: 75, y: 50 });
+    expect(onMovePlacement).toHaveBeenCalledTimes(1);
+    expect(onMovePlacement).toHaveBeenCalledWith(pin.placementId, {
+      x: 75,
+      y: 50,
+    });
   });
 
-  it("renders retractable floating legend and supports category filtering + Camadas toggle", async () => {
+  it("opens Camadas popover in visualize mode without showing authoring tools", async () => {
     const user = userEvent.setup();
-    const onToggleCategoryFilter = vi.fn();
-    const categories = createDefaultCategoryTree();
-    const pin = createPin({
-      x: 42.5,
-      y: 33.1,
-      name: "Sulco intertubercular",
-      categoryId: "sistemas.esqueletico",
-    });
-
     render(
       <AtlasCanvas
         imageUrl="blob:specimen"
         imageAlt="umero.png"
-        pins={[pin]}
-        visiblePinIds={new Set([pin.id])}
-        categories={categories}
+        pins={[]}
+        visiblePlacementIds={new Set()}
+        reusableCandidates={[]}
+        currentSpecimenId="spec-1"
         mode="visualize"
-        selectedPinId={null}
-        activeCategoryFilterId={null}
+        selectedPlacementId={null}
         focusRequest={null}
-        onSelectPin={vi.fn()}
-        onToggleCategoryFilter={onToggleCategoryFilter}
+        onSelectPlacement={vi.fn()}
       />,
     );
 
-    const legend = screen.getByTestId("floating-legend");
-    expect(legend).toHaveTextContent("Esquelético");
-
-    // Collapse Sistemas root in legend -> Esquelético hides
-    await user.click(screen.getByRole("button", { name: "Recolher Sistemas" }));
-    expect(legend).not.toHaveTextContent("Esquelético");
-
-    // Expand Sistemas root again -> Esquelético returns
-    await user.click(screen.getByRole("button", { name: "Expandir Sistemas" }));
-    expect(legend).toHaveTextContent("Esquelético");
-
-    await user.click(screen.getByRole("button", { name: /Esquelético/i }));
-    expect(onToggleCategoryFilter).toHaveBeenCalledWith("sistemas.esqueletico");
-
+    expect(
+      screen.queryByRole("button", { name: "Ferramenta Pin" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Camadas" }));
     expect(screen.getByLabelText("Rótulos")).toBeInTheDocument();
+
+    // Toggle layers, backdrop, and zoom bar buttons + keyboard shortcuts
+    await user.click(screen.getByLabelText("Rótulos"));
+    await user.click(screen.getByLabelText("Números"));
+    await user.click(screen.getByRole("button", { name: "Xadrez" }));
+    await user.click(screen.getByRole("button", { name: "Aumentar zoom" }));
+    await user.click(screen.getByRole("button", { name: "Diminuir zoom" }));
+    await user.click(screen.getByRole("button", { name: "Ajustar à tela" }));
+
+    fireEvent.keyDown(window, { code: "Space" });
+    fireEvent.keyUp(window, { code: "Space" });
+    fireEvent.keyDown(window, { key: "h" });
+    fireEvent.keyDown(window, { key: "v" });
+    fireEvent.keyDown(window, { key: "0", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "Escape" });
   });
 });

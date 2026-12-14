@@ -1,23 +1,13 @@
-import type { CategoryNode } from "../../category-tree/index";
+import type {
+  RecentWorkspaceEntry,
+  StagingEntry,
+} from "../../annotation-schema/index";
 
-export interface WorkspaceImageEntry {
-  path: string;
-  fileName: string;
-  extension: string;
-  mimeType: string;
-  jsonPath: string;
-  hasJson: boolean;
-  pinCount: number;
-  /** Present only when loaded from a browser File input / drag-drop */
-  browserFile?: File;
-  /** Present only when a sibling JSON File was selected in browser folder mode */
-  browserJsonFile?: File;
-}
-
-export interface FolderSelection {
-  folderName: string;
-  folderPath: string;
-  entries: WorkspaceImageEntry[];
+export interface OpenedWorkspace {
+  workspaceRoot: string;
+  workspaceName: string;
+  manifestJson: string | null;
+  staging: StagingEntry[];
 }
 
 export interface LoadedImageResource {
@@ -25,23 +15,69 @@ export interface LoadedImageResource {
   revoke: () => void;
 }
 
+export interface CommitMoveResponse {
+  finalRelPath: string;
+  staging: StagingEntry[];
+}
+
+export interface ExportSiteZipResult {
+  savedPath: string;
+  fileCount: number;
+}
+
 export interface WorkspaceGateway {
   readonly runtime: "tauri" | "browser";
-  pickFolder(): Promise<FolderSelection | null>;
-  pickSingleImage(): Promise<WorkspaceImageEntry | null>;
-  inspectDroppedPath(filePath: string): Promise<WorkspaceImageEntry | null>;
-  createEntryFromFile(file: File): WorkspaceImageEntry | null;
-  loadImageUrl(entry: WorkspaceImageEntry): Promise<LoadedImageResource>;
-  readSiblingJson(entry: WorkspaceImageEntry): Promise<string | null>;
-  saveSiblingJson(
-    entry: WorkspaceImageEntry,
-    jsonContent: string,
-  ): Promise<{ savedFileName: string }>;
-  saveJsonAs(
-    suggestedFileName: string,
-    jsonContent: string,
-  ): Promise<{ savedFileName: string } | null>;
-  importJsonFile(): Promise<{ fileName: string; content: string } | null>;
-  loadCustomCategories(): Promise<CategoryNode[]>;
-  saveCustomCategories(customNodes: CategoryNode[]): Promise<void>;
+  pickWorkspaceFolder(): Promise<OpenedWorkspace | null>;
+  openWorkspaceAtPath(dirPath: string): Promise<OpenedWorkspace>;
+  loadRecentWorkspaces(): Promise<RecentWorkspaceEntry[]>;
+  recordRecentWorkspace(
+    entry: RecentWorkspaceEntry,
+  ): Promise<RecentWorkspaceEntry[]>;
+  removeRecentWorkspace(workspaceRoot: string): Promise<RecentWorkspaceEntry[]>;
+  pickAndIngestFolder(workspaceRoot: string): Promise<StagingEntry[] | null>;
+  pickAndIngestImages(workspaceRoot: string): Promise<StagingEntry[] | null>;
+  ingestDroppedPaths(
+    workspaceRoot: string,
+    paths: string[],
+  ): Promise<StagingEntry[]>;
+  ingestBrowserFiles(
+    workspaceRoot: string,
+    files: File[],
+  ): Promise<StagingEntry[]>;
+  listStagingTree(workspaceRoot: string): Promise<StagingEntry[]>;
+  loadImageByRelPath(
+    workspaceRoot: string,
+    relPath: string,
+    mimeType: string,
+  ): Promise<LoadedImageResource>;
+  ensureHierarchyDir(
+    workspaceRoot: string,
+    dirRelPath: string,
+    manifestJson: string,
+  ): Promise<void>;
+  commitStagingToView(
+    workspaceRoot: string,
+    stagingRelPath: string,
+    targetRelPath: string,
+    manifestJson: string,
+  ): Promise<CommitMoveResponse>;
+  moveHierarchyPath(
+    workspaceRoot: string,
+    fromRelPath: string,
+    toRelPath: string,
+    manifestJson: string,
+  ): Promise<{ finalRelPath: string }>;
+  removeWorkspacePath(
+    workspaceRoot: string,
+    targetRelPath: string,
+    manifestJson: string,
+  ): Promise<void>;
+  saveManifest(workspaceRoot: string, manifestJson: string): Promise<void>;
+  exportSiteBundleZip(
+    workspaceRoot: string,
+    suggestedZipName: string,
+    siteManifestJson: string,
+    atlasJson: string,
+    viewRelPaths: string[],
+  ): Promise<ExportSiteZipResult | null>;
 }

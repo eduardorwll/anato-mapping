@@ -1,6 +1,6 @@
 # ADR-0008: Minimalist Functional UI — Zero Filler Contract
 
-- **Status:** Accepted
+- **Status:** Accepted (refined by [ADR-0014](./0014-fsms-e-ui-explicita.md))
 - **Date:** 2026-11-20
 
 ## Context

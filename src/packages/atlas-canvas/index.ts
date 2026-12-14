@@ -5,4 +5,6 @@ export type {
   CanvasFocusRequest,
   CanvasLayerState,
   CanvasMode,
+  CanvasPinItem,
+  ReusablePinCandidate,
 } from "./lib/types";

@@ -1,7 +1,7 @@
 {
   "name": "anato-mapping",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "MIT",
   "description": "Ferramenta desktop para marcação anatômica e exportação JSON com coordenadas em porcentagem — Atlas Anatômico Digital (UFPel)",
   "type": "module",
@@ -10,10 +10,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "biome check src",
+    "lint:fix": "biome check --write src",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "lint:boundaries": "depcruise src --config .dependency-cruiser.cjs",
-    "check": "npm run lint:boundaries && npm run typecheck && npm run test",
+    "check": "npm run lint:boundaries && npm run lint && npm run typecheck && npm run test",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
@@ -28,6 +31,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@tailwindcss/vite": "^4.1.8",
     "@tauri-apps/cli": "^2.12.6",
     "@testing-library/jest-dom": "^6.6.3",
@@ -36,11 +40,13 @@
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
     "@vitejs/plugin-react": "^4.5.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "dependency-cruiser": "^16.10.4",
     "jsdom": "^26.1.0",
+    "lefthook": "^2.3.3",
     "tailwindcss": "^4.1.8",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",
-    "vitest": "^3.1.4"
+    "vitest": "^5.1.2"
   }
 }

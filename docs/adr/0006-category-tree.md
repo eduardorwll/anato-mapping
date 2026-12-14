@@ -1,6 +1,6 @@
 # ADR-0006: Modular Hierarchical Category Tree
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0012](./0012-modelagem-2-hierarquia-e-schema-v2.md) (substituído por vocabulário controlado em 2 níveis + hierarquia `Sistema → Região → Peça → Vistas`)
 - **Date:** 2026-11-20
 
 ## Context

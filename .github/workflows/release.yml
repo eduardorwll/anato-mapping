@@ -10,8 +10,42 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    name: Verify Quality & Security Gates
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Install Linux WebKitGTK dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:coverage
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
   publish-tauri:
     name: Build (${{ matrix.platform }})
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -35,14 +69,13 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install Linux WebKitGTK & AppImage dependencies
+      - name: Install Linux WebKitGTK dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
       - run: npm ci
-      - run: npm run check
 
       - uses: tauri-apps/tauri-action@v0
         env:
@@ -52,7 +85,19 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Anato Mapping v__VERSION__"
-          releaseBody: "Executáveis desktop offline para Linux (.AppImage, .deb) e Windows (.exe per-user) — Atlas Anatômico Digital (UFPel)."
+          releaseBody: |
+            Primeira versão estável (**Modelagem 2**, schema `2.0.0`) — Atlas Anatômico Digital (UFPel).
+
+            ### Destaques
+            - Hierarquia anatômica estrita (`Sistema → Região → Peça → Vista 1–256 → Pin` compartilhável sem duplicação).
+            - **Pasta de origem** (`_pre-tratamento/`) com pré-visualização, drag-and-drop inteligente e criação guiada.
+            - Histórico de workspaces recentes e exportação `.zip` pronta para o site (`site-manifest.json` + `atlas.json` + `assets/`).
+            - Endurecimento de segurança (CSP offline, remoção de `.svg`, confinamento de caminhos e diálogos `<ConfirmDialog />`).
+
+            ### Instaladores incluídos
+            - **Windows (x64 per-user):** `.exe` (NSIS, sem permissão de Administrador)
+            - **Linux (Debian/Ubuntu/Mint):** `.deb`
+            - **Linux (Universal):** `.AppImage` (`chmod +x` antes de executar)
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

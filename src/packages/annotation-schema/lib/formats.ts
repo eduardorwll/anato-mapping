@@ -6,7 +6,6 @@ export const SUPPORTED_IMAGE_EXTENSIONS = [
   "avif",
   "bmp",
   "gif",
-  "svg",
 ] as const;
 
 export type SupportedImageExtension =
@@ -20,13 +19,13 @@ const MIME_BY_EXT: Record<SupportedImageExtension, string> = {
   avif: "image/avif",
   bmp: "image/bmp",
   gif: "image/gif",
-  svg: "image/svg+xml",
 };
 
 const EXT_SET = new Set<string>(SUPPORTED_IMAGE_EXTENSIONS);
 
-export const IMAGE_ACCEPT_ATTRIBUTE =
-  SUPPORTED_IMAGE_EXTENSIONS.map((ext) => `.${ext}`).join(",") + ",image/*";
+export const IMAGE_ACCEPT_ATTRIBUTE = SUPPORTED_IMAGE_EXTENSIONS.map(
+  (ext) => `.${ext}`,
+).join(",");
 
 export function extractBaseName(pathOrName: string): string {
   const normalized = pathOrName.replace(/\\/g, "/");
@@ -63,10 +62,11 @@ export function deriveJsonFileName(imageFileName: string): string {
   const base = extractBaseName(imageFileName).trim();
   const dot = base.lastIndexOf(".");
   const rawStem = dot > 0 ? base.slice(0, dot) : base;
-  const safeStem =
-    rawStem
-      .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
-      .replace(/\.+$/g, "")
-      .trim() || "anotacao";
+  const sanitized = Array.from(rawStem, (ch) => {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || '<>:"/\\|?*'.includes(ch)) return "_";
+    return ch;
+  }).join("");
+  const safeStem = sanitized.replace(/\.+$/g, "").trim() || "anotacao";
   return `${safeStem}.json`;
 }

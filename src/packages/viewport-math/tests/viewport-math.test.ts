@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_ZOOM,
-  MIN_ZOOM,
   centerOnPercentPoint,
   clientPointToPercent,
   computePinCropProjection,
   containerPointToPercent,
   fitImageToViewport,
+  MAX_ZOOM,
+  MIN_ZOOM,
   normalizeWheelFactor,
   percentToClientPoint,
   zoomAtPoint,
@@ -72,22 +72,20 @@ describe("viewport-math", () => {
   });
 
   it("computes exact center-locked crop projection for portrait and landscape images", () => {
-    const landscape = computePinCropProjection(
-      { x: 30, y: 75 },
-      2.2,
-      { width: 1600, height: 900 },
-    );
+    const landscape = computePinCropProjection({ x: 30, y: 75 }, 2.2, {
+      width: 1600,
+      height: 900,
+    });
     expect(landscape).toEqual({
       widthPercent: 220,
       translateXPercent: -30,
       translateYPercent: -75,
     });
 
-    const portrait = computePinCropProjection(
-      { x: 54.14, y: 38.57 },
-      2.2,
-      { width: 1080, height: 1350 },
-    );
+    const portrait = computePinCropProjection({ x: 54.14, y: 38.57 }, 2.2, {
+      width: 1080,
+      height: 1350,
+    });
     expect(portrait.translateXPercent).toBe(-54.14);
     expect(portrait.translateYPercent).toBe(-38.57);
     expect(portrait.widthPercent).toBeGreaterThanOrEqual(130);

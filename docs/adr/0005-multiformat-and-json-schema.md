@@ -1,6 +1,6 @@
 # ADR-0005: Multi-Format Images & OS-Agnostic JSON `v1.0.0`
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0012](./0012-modelagem-2-hierarquia-e-schema-v2.md) (formatos de imagem mantidos; contrato JSON evoluído para `atlas.json` v2.0.0)
 - **Date:** 2026-11-20
 
 ## Context

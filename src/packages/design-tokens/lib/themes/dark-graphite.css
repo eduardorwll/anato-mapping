@@ -44,4 +44,11 @@
   --pin-ring-color: #ffffff;
   --pin-ring-shadow: rgb(0 0 0 / 0.78);
   --pin-selected-halo: var(--color-interest);
+  --pin-shared-badge-bg: var(--raw-graphite-850);
+  --pin-shared-badge-border: var(--raw-emerald-400);
+
+  --drop-valid-bg: hsl(157 55% 45% / 0.18);
+  --drop-valid-border: var(--raw-emerald-400);
+  --drop-invalid-bg: hsl(4 70% 60% / 0.16);
+  --drop-invalid-border: var(--raw-red-400);
 }

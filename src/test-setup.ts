@@ -35,7 +35,10 @@ if (
   });
 }
 
-if (typeof window !== "undefined" && typeof window.PointerEvent === "undefined") {
+if (
+  typeof window !== "undefined" &&
+  typeof window.PointerEvent === "undefined"
+) {
   class JsdomPointerEvent extends MouseEvent {
     pointerId: number;
     pointerType: string;
