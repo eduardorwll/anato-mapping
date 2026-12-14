@@ -291,13 +291,11 @@ describe("App Modelagem 2 end-to-end flows", () => {
     ).toBeInTheDocument();
   });
 
-  it("supports parentheses-free canonical labels with synonym search, Pasta de origem, floating resizable sidebar, guided creation, Pin reuse, LRU image caching, debounced save, and .zip export", async () => {
+  it("supports floating resizable sidebar, Pasta de origem, parentheses-free canonical labels, and guided creation", async () => {
     const user = userEvent.setup();
-    const { gateway, savedManifests, committedMoves, zipExports } =
-      createFakeGatewayV2();
+    const { gateway, committedMoves } = createFakeGatewayV2();
     render(<App gateway={gateway} />);
 
-    // 1. Open workspace -> floating left sidebar with workspace name, "Pasta de origem", middle action buttons, and resize handles
     await user.click(
       screen.getByRole("button", { name: "Abrir / Criar Workspace" }),
     );
@@ -313,7 +311,7 @@ describe("App Modelagem 2 end-to-end flows", () => {
     expect(screen.queryByText(/Caixa de Entrada/i)).not.toBeInTheDocument();
     expect(within(nav).queryByText(/\b\d+\s+pins\b/i)).not.toBeInTheDocument();
 
-    // Verify order: hierarchy -> creation actions -> Pasta de origem
+    // Order: hierarchy -> creation actions -> Pasta de origem
     expect(
       hierarchyQuad.compareDocumentPosition(creationActions) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -359,13 +357,12 @@ describe("App Modelagem 2 end-to-end flows", () => {
       parseInt(initialWidth, 10),
     );
 
-    // 2. Guided "Adicionar vista" -> NO parentheses displayed in labels, while aliases remain searchable
+    // Guided "Adicionar vista" -> NO parentheses displayed in labels, aliases searchable
     await user.click(
       within(nav).getByRole("button", { name: "Adicionar vista" }),
     );
     const modal = await screen.findByTestId("creation-modal");
 
-    // Searching "sistema reprodutor" matches "Sistema genital" without showing "(sistema reprodutor)"
     await user.type(
       within(modal).getByLabelText("Buscar sistema"),
       "sistema reprodutor",
@@ -402,7 +399,6 @@ describe("App Modelagem 2 end-to-end flows", () => {
     await user.click(within(modal).getByRole("button", { name: "Criar peça" }));
     await user.click(within(modal).getByRole("button", { name: "Continuar" }));
 
-    // Search view type by synonym "ventral" -> finds canonical label "Vista anterior" WITHOUT parentheses
     await user.type(
       within(modal).getByLabelText("Buscar tipo de vista"),
       "ventral",
@@ -428,8 +424,63 @@ describe("App Modelagem 2 end-to-end flows", () => {
       from: "_pre-tratamento/cranio/vista_1.webp",
       to: "sistema-esqueletico/cabeca/cranio/vista_1.webp",
     });
+  });
 
-    // 3. Create Pin on Canvas, fill fields & verify debounced save coalescing
+  it("supports Pin creation with debounced save, real-time drag, Pin reuse, LRU caching, and global synonym search", async () => {
+    const user = userEvent.setup();
+    const { gateway, setInitialManifest } = createFakeGatewayV2();
+    setInitialManifest(
+      JSON.stringify({
+        schemaVersion: "2.0.0",
+        workspaceName: "Atlas UFPel",
+        updatedAt: "2026-12-14T10:00:00.000Z",
+        regions: [
+          {
+            id: "reg-1",
+            systemId: "sistema-esqueletico",
+            name: "Cabeça",
+            folderSlug: "cabeca",
+          },
+        ],
+        specimens: [
+          {
+            id: "spec-1",
+            regionId: "reg-1",
+            name: "Crânio",
+            folderSlug: "cranio",
+          },
+        ],
+        views: [
+          {
+            id: "view-1",
+            specimenId: "spec-1",
+            viewTypeId: "vista-anterior",
+            relativePath: "sistema-esqueletico/cabeca/cranio/vista_1.webp",
+            imageFileName: "vista_1.webp",
+            mimeType: "image/webp",
+            width: 800,
+            height: 600,
+          },
+          {
+            id: "view-2",
+            specimenId: "spec-1",
+            viewTypeId: "vista-posterior",
+            relativePath: "sistema-esqueletico/cabeca/cranio/vista_2.png",
+            imageFileName: "vista_2.png",
+            mimeType: "image/png",
+            width: 800,
+            height: 600,
+          },
+        ],
+        pins: [],
+        placements: [],
+      }),
+    );
+    render(<App gateway={gateway} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Abrir / Criar Workspace" }),
+    );
     const img1 = await screen.findByAltText("vista_1.webp");
     vi.spyOn(img1, "getBoundingClientRect").mockReturnValue({
       left: 0,
@@ -467,7 +518,6 @@ describe("App Modelagem 2 end-to-end flows", () => {
       "Malar",
     );
 
-    // Wait for debounce window (~350ms) -> coalesced instead of writing per keystroke
     await act(async () => {
       await new Promise((r) => setTimeout(r, 380));
     });
@@ -504,40 +554,9 @@ describe("App Modelagem 2 end-to-end flows", () => {
     await user.click(screen.getByTestId("right-panel-toggle"));
     expect(inspector).toHaveAttribute("data-expanded", "true");
 
-    // 4. Add 2nd View & reuse existing Pin + test LRU image cache across view switches
-    await user.click(
-      within(screen.getByTestId("tree-specimen-spec-1")).getByRole("button", {
-        name: "Crânio",
-      }),
-    );
-    await user.click(
-      within(nav).getByRole("button", { name: "Adicionar vista" }),
-    );
-    const modal2 = await screen.findByTestId("creation-modal");
-    await user.click(
-      within(modal2).getByRole("button", { name: "Vista posterior" }),
-    );
-    await user.click(
-      within(modal2).getByRole("button", { name: /vista_2\.png/i }),
-    );
-    await user.click(
-      within(modal2).getByRole("button", { name: "Adicionar vista" }),
-    );
-
+    // Switch to view-2 and back to view-1 -> LRU image cache avoids re-fetching vista_1.webp
+    await user.click(screen.getByTestId("tree-view-view-2"));
     const img2 = await screen.findByAltText("vista_2.png");
-    vi.spyOn(img2, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 1000,
-      height: 500,
-      right: 1000,
-      bottom: 500,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-
-    // Switch back to view-1 and then to view-2 -> loadImageByRelPath should NOT re-fetch vista_1.webp or vista_2.png!
     const loadCallsForView1Before = vi
       .mocked(gateway.loadImageByRelPath)
       .mock.calls.filter(
@@ -554,10 +573,7 @@ describe("App Modelagem 2 end-to-end flows", () => {
 
     await user.click(screen.getByTestId("tree-view-view-2"));
     await screen.findByAltText("vista_2.png");
-
-    // Reuse pin on view 2 (also testing synonym search inside PinActionPopover)
-    const img2Active = await screen.findByAltText("vista_2.png");
-    vi.spyOn(img2Active, "getBoundingClientRect").mockReturnValue({
+    vi.spyOn(img2, "getBoundingClientRect").mockReturnValue({
       left: 0,
       top: 0,
       width: 1000,
@@ -568,7 +584,10 @@ describe("App Modelagem 2 end-to-end flows", () => {
       y: 0,
       toJSON: () => ({}),
     });
-    fireEvent.click(img2Active, { clientX: 250, clientY: 150 });
+    fireEvent.click(screen.getByAltText("vista_2.png"), {
+      clientX: 250,
+      clientY: 150,
+    });
     await user.click(
       screen.getByRole("button", { name: /Reutilizar pin existente/i }),
     );
@@ -579,7 +598,7 @@ describe("App Modelagem 2 end-to-end flows", () => {
     await user.click(screen.getByRole("button", { name: /Osso zigomático/i }));
     expect(screen.getByText(/Presente nas vistas \(2\)/i)).toBeInTheDocument();
 
-    // 5. Global search finds "sistema reprodutor" (parentheses hidden -> "Reprodutor") & pin synonym "Malar"
+    // Global search finds "sistema reprodutor" (parentheses hidden) & pin synonym "Malar"
     const globalSearch = screen.getByLabelText("Pesquisa global no Atlas");
     await user.type(globalSearch, "Malar");
     expect(screen.getByTestId("global-search-results")).toHaveTextContent(
@@ -590,8 +609,91 @@ describe("App Modelagem 2 end-to-end flows", () => {
     const searchDropdown = screen.getByTestId("global-search-results");
     expect(searchDropdown).toHaveTextContent("Sistema genital");
     expect(searchDropdown).not.toHaveTextContent(/\(.*reprodutor.*\)/i);
+  });
 
-    // 6. Export site-ready .zip via Arquivo -> Exportar (.zip)
+  it("exports site-ready .zip, renders Visualization Mode details, removes single placement, and reparents Region", async () => {
+    const user = userEvent.setup();
+    const {
+      gateway,
+      savedManifests,
+      committedMoves,
+      zipExports,
+      setInitialManifest,
+    } = createFakeGatewayV2();
+    setInitialManifest(
+      JSON.stringify({
+        schemaVersion: "2.0.0",
+        workspaceName: "Atlas UFPel",
+        updatedAt: "2026-12-14T10:00:00.000Z",
+        regions: [
+          {
+            id: "reg-1",
+            systemId: "sistema-esqueletico",
+            name: "Cabeça",
+            folderSlug: "cabeca",
+          },
+        ],
+        specimens: [
+          {
+            id: "spec-1",
+            regionId: "reg-1",
+            name: "Crânio",
+            folderSlug: "cranio",
+          },
+        ],
+        views: [
+          {
+            id: "view-1",
+            specimenId: "spec-1",
+            viewTypeId: "vista-anterior",
+            relativePath: "sistema-esqueletico/cabeca/cranio/vista_1.webp",
+            imageFileName: "vista_1.webp",
+            mimeType: "image/webp",
+            width: 800,
+            height: 600,
+          },
+          {
+            id: "view-2",
+            specimenId: "spec-1",
+            viewTypeId: "vista-posterior",
+            relativePath: "sistema-esqueletico/cabeca/cranio/vista_2.png",
+            imageFileName: "vista_2.png",
+            mimeType: "image/png",
+            width: 800,
+            height: 600,
+          },
+        ],
+        pins: [
+          {
+            id: "pin-1",
+            name: "Osso zigomático",
+            description: "Osso par da face",
+            etymology: "Grego zygoma",
+            synonyms: ["Malar"],
+          },
+        ],
+        placements: [
+          { id: "pl-1", pinId: "pin-1", viewId: "view-1", x: 60, y: 60 },
+          { id: "pl-2", pinId: "pin-1", viewId: "view-2", x: 25, y: 30 },
+        ],
+      }),
+    );
+    render(<App gateway={gateway} />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Abrir / Criar Workspace" }),
+    );
+    await screen.findByTestId("toolbox-navigator");
+
+    // 0. Selecting specimen renders SpecimenInspector cleanly
+    await user.click(
+      within(screen.getByTestId("tree-specimen-spec-1")).getByRole("button", {
+        name: "Crânio",
+      }),
+    );
+    expect(screen.getByTestId("inspector-specimen-card")).toBeInTheDocument();
+
+    // 1. Export site-ready .zip
     await user.click(screen.getByRole("button", { name: /Arquivo/i }));
     await user.click(
       screen.getByRole("button", { name: /Exportar \(\.zip\)/i }),
@@ -605,14 +707,16 @@ describe("App Modelagem 2 end-to-end flows", () => {
       "2.0.0",
     );
 
-    // 7. Visualization Mode renders details, etymology, synonyms, and shared view link
+    // 2. Select pin -> Visualization Mode shows details & shared view link
+    await user.click(screen.getByTestId("tree-view-view-2"));
+    await user.click(await screen.findByTestId("canvas-pin-pl-2"));
     await user.click(screen.getByRole("button", { name: "Visualização" }));
     const vizCard = screen.getByTestId("visualization-detail-card");
     expect(vizCard).toHaveTextContent("Grego zygoma");
     expect(vizCard).toHaveTextContent("Malar");
     expect(vizCard).toHaveTextContent(/Outras vistas com este pin \(1\)/i);
 
-    // 8. Delete removes only placement from view 2
+    // 3. Remove placement from view-2 -> pin stays globally with 1 remaining placement
     await user.click(screen.getByRole("button", { name: "Mapeamento" }));
     await user.click(
       screen.getByRole("button", { name: /Remover desta vista/i }),
@@ -628,7 +732,7 @@ describe("App Modelagem 2 end-to-end flows", () => {
     expect(latestManifest.pins).toHaveLength(1);
     expect(latestManifest.placements).toHaveLength(1);
 
-    // 9. Drag-and-drop Region to another Leaf System preserves views & pins
+    // 4. Drag-and-drop Region to another Leaf System preserves views & pins
     const regionRow = screen.getByTestId("tree-region-reg-1");
     const articularRow = screen.getByTestId("tree-system-sistema-articular");
     const dt = {

@@ -132,13 +132,20 @@ describe("workspace-gateway v2", () => {
       });
     }
 
-    const zipRes = await gw.exportSiteBundleZip(
-      ws.workspaceRoot,
-      "meu-atlas-site.zip",
-      '{"schemaVersion":"2.0.0"}',
-      '{"schemaVersion":"2.0.0"}',
-      ["sistema-esqueletico/membro-superior/umero/umero_2.jpg"],
-    );
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    const zipRes = await gw
+      .exportSiteBundleZip(
+        ws.workspaceRoot,
+        "meu-atlas-site.zip",
+        '{"schemaVersion":"2.0.0"}',
+        '{"schemaVersion":"2.0.0"}',
+        ["sistema-esqueletico/membro-superior/umero/umero_2.jpg"],
+      )
+      .finally(() => {
+        anchorClickSpy.mockRestore();
+      });
     expect(zipRes).toEqual({ savedPath: "meu-atlas-site.zip", fileCount: 3 });
 
     const loaded = await gw.loadImageByRelPath(
