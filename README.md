@@ -39,17 +39,17 @@
 
 ---
 
-## Download Direto (`v1.0.0`)
+## Download Direto (`v1.0.1`)
 
 | Plataforma | Formato | Tamanho | Download |
 |---|---|---:|---|
-| **Windows (x64 — per-user, sem Admin)** | `.exe` (NSIS) | ~2.1 MB | [![Download Windows](https://img.shields.io/badge/Baixar_.exe-34B383?style=for-the-badge&logo=windows11&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_x64-setup.exe) |
-| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.1 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.deb) |
-| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~77.9 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_amd64.AppImage) |
+| **Windows (x64 — per-user, sem Admin)** | `.exe` (NSIS) | ~2.1 MB | [![Download Windows](https://img.shields.io/badge/Baixar_.exe-34B383?style=for-the-badge&logo=windows11&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.1/Anato.Mapping_1.0.1_x64-setup.exe) |
+| **Linux (Debian / Ubuntu / Mint)** | `.deb` | ~3.1 MB | [![Download DEB](https://img.shields.io/badge/Baixar_.deb-34B383?style=for-the-badge&logo=debian&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.1/Anato.Mapping_1.0.1_amd64.deb) |
+| **Linux (Universal — Arch / Ryoku / Fedora)** | `.AppImage` | ~77.9 MB | [![Download AppImage](https://img.shields.io/badge/Baixar_.AppImage-34B383?style=for-the-badge&logo=linux&logoColor=16181A)](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.1/Anato.Mapping_1.0.1_amd64.AppImage) |
 
 > **Notas rápidas de instalação:**
 > - **Windows:** por ser um executável sem certificado pago, o SmartScreen pode exibir um aviso na primeira abertura — clique em **Mais informações → Executar assim mesmo**. Não exige permissão de Administrador.
-> - **Linux AppImage:** torne executável antes de abrir (`chmod +x Anato.Mapping_1.0.0_amd64.AppImage`).
+> - **Linux AppImage:** torne executável antes de abrir (`chmod +x Anato.Mapping_1.0.1_amd64.AppImage`).
 > - Todas as versões: **[GitHub Releases](https://github.com/eduardorwll/anato-mapping/releases/latest)** · Histórico de mudanças: **[CHANGELOG.md](./CHANGELOG.md)**.
 
 ---
@@ -77,7 +77,7 @@
 <br />
 
 <p>
-  <a href="https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_demo-workspace.zip">
+  <a href="https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.1/Anato.Mapping_1.0.1_demo-workspace.zip">
     <img src="https://img.shields.io/badge/Baixar_Demo_(.zip)-34B383?style=for-the-badge&logo=github&logoColor=16181A" alt="Baixar Workspace Demo (.zip)" />
   </a>
   <a href="./docs/DEMO_GUIDE.md">

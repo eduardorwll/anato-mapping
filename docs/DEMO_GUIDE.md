@@ -1,4 +1,4 @@
-# Guia do Workspace de Demonstração (`v1.0.0`)
+# Guia do Workspace de Demonstração (`v1.0.1`)
 
 Este guia mostra como abrir e explorar todas as funcionalidades do **Anato Mapping** usando o workspace anatômico de demonstração baseado em ilustrações do **[Servier Medical Art](https://smart.servier.com/)** (CC BY 4.0).
 
@@ -6,9 +6,9 @@ Este guia mostra como abrir e explorar todas as funcionalidades do **Anato Mappi
 
 ## 1. Pré-requisitos e Download
 
-1. Instale ou abra o **Anato Mapping (`v1.0.0`)** a partir da [página da Release `v1.0.0`](https://github.com/eduardorwll/anato-mapping/releases/tag/v1.0.0) (`.exe` para Windows, `.deb` ou `.AppImage` para Linux).
+1. Instale ou abra o **Anato Mapping (`v1.0.1`)** a partir da [página da Release `v1.0.1`](https://github.com/eduardorwll/anato-mapping/releases/tag/v1.0.1) (`.exe` para Windows, `.deb` ou `.AppImage` para Linux).
 2. Baixe o pacote do workspace demo:
-   **[Baixar `Anato.Mapping_1.0.0_demo-workspace.zip`](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.0/Anato.Mapping_1.0.0_demo-workspace.zip)**
+   **[Baixar `Anato.Mapping_1.0.1_demo-workspace.zip`](https://github.com/eduardorwll/anato-mapping/releases/download/v1.0.1/Anato.Mapping_1.0.1_demo-workspace.zip)**
 3. Extraia o arquivo `.zip` em qualquer pasta do seu computador (ele criará o diretório `Anato-Mapping-Demo-Workspace/`).
 
 > **Estrutura incluída no workspace:**

@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto **Anato Mapping** são documentadas neste arquivo seguindo o formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.1] - 2026-12-14
+
+Unificação visual do isotipo do aplicativo entre a interface, favicon e binários/instaladores desktop.
+
+### Alterado
+- **Isotipo de alta resolução unificado (`src-tauri/icons/app-icon.svg`)**: criada matriz vetorial fiel ao símbolo oficial do aplicativo (Bastão de Asclépio em *squircle* grafite com anel e serpente esmeralda), usada para regenerar todos os ícones `.ico`, `.icns` e `.png` dos executáveis/instaladores Windows e Linux.
+- **Ícone dentro do app e favicon**: atualizado [`AsclepiusLogo`](./src/app/AsclepiusLogo.tsx) e [`TopBar`](./src/app/TopBar.tsx) com tokens semânticos em `src/packages/design-tokens/` (em conformidade com a ADR-0009) e adicionado favicon `public/app-icon.png` em [`index.html`](./index.html).
+- **Capturas de vitrine (`docs/screenshots/`)**: imagens da seção *Aparência do aplicativo* atualizadas no [README.md](./README.md).
+
 ## [1.0.0] - 2026-12-14
 
 Primeira versão estável (**Modelagem 2**, schema `2.0.0`).

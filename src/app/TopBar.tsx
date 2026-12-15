@@ -65,13 +65,8 @@ export function TopBar({
           role="img"
           aria-label="Anato Mapping"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-          style={{
-            backgroundColor: "var(--color-interest-soft)",
-            color: "var(--color-interest)",
-            border: "1px solid var(--color-interest-border)",
-          }}
         >
-          <AsclepiusLogo className="h-5 w-5" />
+          <AsclepiusLogo className="h-9 w-9" />
         </div>
 
         <FileMenuDropdown

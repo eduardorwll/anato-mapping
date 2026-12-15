@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — `anato-mapping`
 
-- **Versão do App / Release:** `v1.0.0` (Modelagem 2, schema `2.0.0`)
-- **Status Geral:** ✅ Pronto para produção / release `v1.0.0` (`2026-12-14`)
+- **Versão do App / Release:** `v1.0.1` (Modelagem 2, schema `2.0.0`)
+- **Status Geral:** ✅ Pronto para produção / release `v1.0.1` (`2026-12-14`)
 
 ## 1. Arquitetura Implementada
 

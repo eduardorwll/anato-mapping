@@ -52,4 +52,11 @@
   --drop-valid-border: var(--raw-emerald-600);
   --drop-invalid-bg: hsl(6 63% 46% / 0.12);
   --drop-invalid-border: var(--raw-red-600);
+
+  /* Brand Isotipo Icon */
+  --brand-icon-bg: #16181a;
+  --brand-icon-border: #32373c;
+  --brand-icon-ring: #24483a;
+  --brand-icon-staff: #f1f3f2;
+  --brand-icon-serpent: #34b383;
 }
