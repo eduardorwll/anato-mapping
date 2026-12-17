@@ -4,7 +4,7 @@
 
 # Anato Mapping
 
-**Marcação anatômica offline e exportação JSON com coordenadas dinâmicas — Atlas Anatômico Digital (UFPel)**
+**App para marcação anatômica offline — Atlas Anatômico Digital (UFPel)**
 
 <p>
   <a href="https://github.com/eduardorwll/anato-mapping/releases/latest">
